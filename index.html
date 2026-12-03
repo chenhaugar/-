@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台北捷運極致擬真模擬器 — Phase 5a</title><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
+<body><canvas id="c"></canvas>
+<button id="helpbtn" class="p" tabindex="-1">操作說明 ?</button>
+<div id="help" class="p hide">
+ <div class="hs common"><b>通用</b><br>C 切換視角　H 顯示/隱藏介面　F 全螢幕<br>Esc 回到選單　/ 開關本說明<br>點擊畫面鎖定滑鼠（Esc 解除）<br>左側「設定」：自動駕駛、倍速、速度上限、跳站</div>
+ <div class="hs driver"><b>駕駛員</b><br>W/S（↑↓）牽引・煞車　或點左側控制器<br>空白鍵／X 緊急煞車　E 開關車門　R 自動駕駛<br>駕駛室：點擊後移動滑鼠環顧</div>
+ <div class="hs passenger"><b>乘客</b><br>WASD 走動　Shift 跑步　滑鼠轉向（先點擊畫面）<br>走到開啟的月台門＋車門前即可上車</div>
+ <div class="hs spectator"><b>自由視角／旁觀者</b><br>WASD 移動　空白鍵上升　Shift 下降　Z 加速<br>滾輪前進　↑↓ 控制列車　X 緊急煞車</div>
+</div>
+<div id="menu"><div class="box"><h1>台北捷運極致擬真模擬器</h1><div class="sub">淡水信義線</div>
+ <div class="row"><b>遊玩身分</b>
+  <label><input type="radio" name="mode" value="driver" checked><span>駕駛員<small>親手駕駛列車（可切換自動駕駛）</small></span></label>
+  <label><input type="radio" name="mode" value="passenger"><span>乘客<small>在月台走動、候車、上下車、搭乘</small></span></label>
+  <label><input type="radio" name="mode" value="spectator"><span>旁觀者<small>自由飛行，觀看全線列車營運</small></span></label></div>
+ <div class="row two"><label>起始站 <select id="m_st"></select></label><label>方向 <select id="m_dir"><option value="1">往 象山／R01 →</option><option value="-1">← 往 淡水</option></select></label></div>
+ <button id="m_go">開始</button><p class="hint">Esc：回到此選單　｜　乘客／旁觀者：點擊畫面鎖定滑鼠後直接移動滑鼠轉向</p></div></div>
+<div id="hud">
+ <div class="p left"><div>視角 <b id="cam"></b></div><div>路線 <b>淡水信義線 R28→R01（示意線形）</b></div><div>方向 <b>前進</b></div></div>
+ <div class="p mid"><div id="kmh">0</div><div class="u">km/h　限速 <span id="lim">80</span></div><div id="notch">N 惰行</div><div id="warn"></div><div id="msg"></div></div>
+ <div class="p right"><div>全力煞車停車距離 <b id="stop">0 m</b></div><div>剩餘軌道 <b id="rem"></b></div><div>坡度 <b id="grade"></b></div><hr><div>下一站 <b id="nx"></b></div><div>距停車點 <b id="dst"></b></div><div>預計到站 <b id="eta"></b></div><div>車門 <b id="door"></b></div></div>
+ <div id="set" class="p"><div class="t">設定</div>
+  <label><input type="checkbox" id="auto"> 自動駕駛 (R)</label>
+  <label>模擬倍速 <select id="ts"><option>1</option><option>2</option><option>5</option><option>10</option><option>20</option><option>50</option></select> ×</label>
+  <label>速度上限 <input type="range" id="spd" min="20" max="160" step="5" value="80"> <span id="spdv">80</span> km/h</label>
+  <label>跳至 <select id="jump"></select></label>
+  <label>方向 <select id="dir"><option value="1">往 象山/R01 →</option><option value="-1">← 往 淡水</option></select> <button id="go">前往</button></label></div>
+ <div id="vc" class="p"></div>
+ 
+</div>
+<script type="module" src="src/main.js"></script></body></html>
