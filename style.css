@@ -24,3 +24,4 @@ body[data-mode=passenger] #vc,body[data-mode=spectator] #vc{display:none}
 #help{right:12px;bottom:54px;max-width:340px;font-size:13px;line-height:1.7;z-index:15}#help .hs{display:none;margin-bottom:6px}#help .hs.common{display:block}
 body[data-mode=driver] #help .hs.driver,body[data-mode=passenger] #help .hs.passenger,body[data-mode=spectator] #help .hs.spectator{display:block}
 body[data-mode=driver] #help .hs.spectator{display:block}
+#ttbtn{right:130px;bottom:12px;cursor:pointer;font:inherit;font-size:13px;color:#dbe7f0;z-index:15}#tt{right:12px;bottom:54px;max-width:420px;font-size:13px;line-height:1.7;z-index:15}#menu .row.two{flex-wrap:wrap}

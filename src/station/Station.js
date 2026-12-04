@@ -26,9 +26,9 @@ export class Station{
     const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#0b3a73';x.fillRect(0,0,512,128);
     x.fillStyle='#fff';x.font='bold 54px "Noto Sans TC",sans-serif';x.textAlign='center';x.fillText(`${code}  ${name}`,256,82);
     this.tex=new THREE.CanvasTexture(cv);this.tex.colorSpace=THREE.SRGBColorSpace;
-    this.board=new Marquee(512,64,{size:38});this.board.set(`${code} ${name}　請勿倚靠月台門　Please stand behind the yellow line`);
+    this.boards=[0,1].map(()=>{const m=new Marquee(512,64,{size:34});m.set(`${code} ${name}`);return m;});   // 進站預報看板（每個月台一塊）
     const add=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
-    const sign=(x,y,z,ry)=>{for(const [tx,h,yy] of[[this.tex,1.1,y],[this.board.tex,.56,y-.85]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(4.5,h),new THREE.MeshBasicMaterial({map:tx}));b.rotation.y=ry;b.position.set(x,yy,z);g.add(b);}};
+    const sign=(x,y,z,ry,ln)=>{for(const [tx,h,yy] of[[this.tex,1.1,y],[this.boards[ln].tex,.56,y-.85]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(4.5,h),new THREE.MeshBasicMaterial({map:tx}));b.rotation.y=ry;b.position.set(x,yy,z);g.add(b);}};
     const piers=(xx)=>{if(pierH>3)for(let z=-90;z<=90;z+=30)add(1.4,pierH,1.4,mt.conc,xx,gyl+pierH/2,z);};
     const xa=track.laneX(0,c),xb=track.laneX(1,c),island=layout==='island',gates=gateZ();
     const psd=(lane,xt,out)=>{ // out=+1/-1：月台在軌道的哪一側
@@ -46,7 +46,7 @@ export class Station{
       psd(0,xa,1);psd(1,xb,-1);
       if(!ug){add(11,.3,PL+6,mt.roof,0,5.8,0);add(.4,.08,PL-6,mt.lamp,0,5.6,0);for(let z=-63;z<=63;z+=14)add(.4,4.8,.4,mt.steel,0,3.4,z);}
       for(const z of[-45,-15,15,45])add(.5,.5,2,mt.wood,0,1.25,z);
-      for(const z of[-50,-17,17,50]){sign(.3,4.5,z,Math.PI/2);sign(-.3,4.5,z,-Math.PI/2);}
+      for(const z of[-50,-17,17,50]){sign(.3,4.5,z,Math.PI/2,1);sign(-.3,4.5,z,-Math.PI/2,0);}
     }else{
       if(ug)add(22,1,PL+90,mt.deck,0,-1.2,0);
       for(const [lane,xt,out] of[[0,xa,-1],[1,xb,1]]){
@@ -55,11 +55,11 @@ export class Station{
         psd(lane,xt,out);
         if(!ug){a(6,.3,PL+6,mt.roof,4.7,5.8,0);a(.4,.08,PL-6,mt.lamp,4.7,5.6,0);a(.4,.08,PL-6,mt.lamp,2.9,5.6,0);for(let z=-63;z<=63;z+=14)a(.35,4.8,.35,mt.steel,6.9,3.4,z);}
         for(const z of[-45,-15,15,45])a(.5,.5,2,mt.wood,5.6,1.25,z);
-        for(const z of[-50,-17,17,50])sign(xt+out*6.7,4.5,z,-out*Math.PI/2);}
+        for(const z of[-50,-17,17,50])sign(xt+out*6.7,4.5,z,-out*Math.PI/2,lane);}
     }
     g.updateMatrixWorld(true);
   }
   setOpen(lane,o){for(const l of this.leaves[lane])l.m.position.z=l.z0+l.dir*(GATE_W/2)*o;}
   point(s,x,y,out=new THREE.Vector3()){return this.group.localToWorld(out.set(x,y,s-this.c));}
-  dispose(){this.board.dispose();this.tex.dispose();}
+  dispose(){this.boards.forEach(b=>b.dispose());this.tex.dispose();}
 }

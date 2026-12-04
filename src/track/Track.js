@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import {ROUTE,START_HEADING} from './route.js';
 import {buildRoute} from './routeBuilder.js';
-import {laneX,connX,limitFor,sitesFor,PL,PK_START,PK_BLEND,PK_STOP} from './layout.js';
+import {laneX,connX,limitFor,sitesFor,SITE_DEFS,PL,PK_START,PK_BLEND,PK_STOP} from './layout.js';
 const UP=new THREE.Vector3(0,1,0),_T=new THREE.Vector3(),_X=new THREE.Vector3();
 export const GROUND_Y=-8;
 const sm=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 export class Track{
-  constructor(route=ROUTE){
-    const {pts,centers}=buildRoute(route,START_HEADING),P=pts.map(p=>new THREE.Vector3(...p));
+  constructor(route=ROUTE,{h0=START_HEADING,origin=null,siteDefs=SITE_DEFS}={}){   // origin：支線起點（世界座標）
+    const {pts,centers}=buildRoute(route,h0),P=pts.map(p=>new THREE.Vector3(p[0]+(origin?origin.x:0),p[1],p[2]+(origin?origin.z:0)));
     this.centers=centers;this.types=route.map(r=>r.type||'elevated');this.layouts=route.map(r=>r.layout||'side');
-    this.stn=centers.map((c,i)=>({c,layout:this.layouts[i],ug:this.types[i]==='underground'}));this.sites=sitesFor(centers);
+    this.stn=centers.map((c,i)=>({c,layout:this.layouts[i],ug:this.types[i]==='underground'}));this.sites=sitesFor(centers,siteDefs);
     this.cx=P.reduce((a,p)=>a+p.x,0)/P.length;this.cz=P.reduce((a,p)=>a+p.z,0)/P.length;
     this.curve=new THREE.CatmullRomCurve3(P,false,'centripetal');this.curve.arcLengthDivisions=3000;this.length=this.curve.getLength();
     this.cutSegs=[];this.group=this._build();
@@ -22,7 +22,7 @@ export class Track{
     const scan=(a,b,st)=>{for(let s=Math.max(0,a);s<=Math.min(this.length,b);s+=st){this.pos(s,P);const d=P.distanceToSquared(p);if(d<bd){bd=d;best=s;}}};
     scan(hint-600,hint+600,20);if(bd>300*300){bd=1e18;scan(0,this.length,100);scan(best-100,best+100,10);}else scan(best-20,best+20,2);
     return best;}
-  laneX(lane,s){return laneX(lane,s,this.stn);}
+  laneX(lane,s){return laneX(lane,s,this.stn,this.sites);}
   limitAt(s,dir=1){return limitFor(s,dir,this.centers);}
   pose(s,lane,out,x){this.pos(s,out);this.tan(s,_T);_X.crossVectors(UP,_T).normalize();return out.addScaledVector(_X,x??this.laneX(lane,s));}
   halfAt(s){let h=6.5;for(const st of this.stn)if(st.ug){const d=Math.abs(s-st.c);h=Math.max(h,6.5+4.5*(1-sm((d-PL/2-25)/40)));}return h;}   // 隧道半寬：站區加寬到 11 m
@@ -45,15 +45,17 @@ export class Track{
   _ranges(f){const r=[],P=new THREE.Vector3();let a=null;for(let s=0;s<=this.length;s+=10){const y=this.pos(s,P).y;if(f(y)){if(a===null)a=s;}else if(a!==null){r.push([a,s]);a=null;}}if(a!==null)r.push([a,this.length]);return r;}
   _build(){
     const G=new THREE.Group(),L=this.length,M=(c,r,m)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,side:THREE.DoubleSide});
-    const bal=M(0x6b6762,.95,0),rail=M(0x9aa1a8,.35,.9),ties=[];
+    const bal=M(0x6b6762,.95,0),rail=M(0x9aa1a8,.35,.9),ties=[],yardPiers=[];
     const track=(xf,s0,s1)=>{G.add(this._sweep(4,xf,-.7,4.2,.5,bal,s0,s1));for(const d of[-.7175,.7175])G.add(this._sweep(3,s=>xf(s)+d,-.17,.07,.17,rail,s0,s1));
       for(let s=s0+.3;s<s1;s+=1.2)ties.push([s,xf(s)]);};
     G.add(this._sweep(6,0,-1.7,12,1,M(0x9a9da0,.8,0)));                       // 橋面／隧道底板（12 m）
     track(s=>this.laneX(0,s),0,L);track(s=>this.laneX(1,s),0,L);               // A 線(往象山)、B 線(往淡水)
     for(const k of this.sites){                                                // 折返線：兩條渡線 + 中央折返軌（袋狀軌／折返器）
       const [a,b]=k.dir>0?[k.c+PK_START,k.c+PK_START+PK_BLEND]:[k.c-PK_START-PK_BLEND,k.c-PK_START];
-      for(const lane of[0,1])track(s=>connX(lane,s,k,this.stn),a,b);
-      const [p,q]=k.dir>0?[b,k.c+PK_STOP+20]:[k.c-PK_STOP-20,a];track(()=>0,p,q);}
+      for(const lane of[0,1])track(s=>connX(lane,s,k,this.stn,this.sites),a,b);
+      const ext=k.yard?130:20,[p,q]=k.dir>0?[b,k.c+PK_STOP+ext]:[k.c-PK_STOP-ext,a];track(()=>k.px,p,q);   // 折返軌（淡水轉折軌／大安袋狀軌；北投為車廠，位於右側）
+      for(let j=1;j<=k.yard;j++)track(s=>{const e=(s-k.c)*k.dir,t=Math.min(1,Math.max(0,(e-(PK_START+PK_BLEND))/60));return k.px-4*j*t*t*(3-2*t);},p,q);   // 車廠股道（間距 4 m）
+      if(k.yard){G.add(this._sweep(6,k.px-6,-1.7,24,1,M(0x9a9da0,.8,0),p,q));for(let s=p+15;s<q;s+=30)yardPiers.push([s,k.px-6]);}}
     const tieM=new THREE.InstancedMesh(new THREE.BoxGeometry(2.4,.14,.26),M(0x4a4a4c,.8,0),ties.length),p=new THREE.Vector3(),T=new THREE.Vector3(),X=new THREE.Vector3(),Mx=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3();
     const basis=s=>{this.pos(s,p);this.tan(s,T);X.crossVectors(UP,T).normalize();Mx.makeBasis(X,UP,T);};
     ties.forEach(([s,x],i)=>{basis(s);Mx.setPosition(p.x+X.x*x,p.y-.17,p.z+X.z*x);tieM.setMatrixAt(i,Mx);});G.add(tieM);
@@ -61,6 +63,8 @@ export class Track{
     for(let i=0;i<np;i++){basis(i*30+15);const h=p.y-1.7-GROUND_Y;q.setFromRotationMatrix(Mx);
       Mx.compose(new THREE.Vector3(p.x,GROUND_Y+Math.max(h,0)/2,p.z),q,h<1.5?sc.set(1e-4,1e-4,1e-4):sc.set(1,h,1));piers.setMatrixAt(i,Mx);}
     piers.castShadow=true;G.add(piers);
+    if(yardPiers.length){const yp=new THREE.InstancedMesh(new THREE.BoxGeometry(22,1,1.8),M(0xb4b2ac,.9,0),yardPiers.length);   // 車廠平台橋墩
+      yardPiers.forEach(([s,x],i)=>{basis(s);const h=p.y-1.7-GROUND_Y;q.setFromRotationMatrix(Mx);Mx.compose(new THREE.Vector3(p.x+X.x*x,GROUND_Y+h/2,p.z+X.z*x),q,sc.set(1,h,1));yp.setMatrixAt(i,Mx);});G.add(yp);}
     // 地下段：入口 U 形明挖槽（地面開口）→ 封閉隧道（牆、頂、燈）
     const tm=M(0x85878a,.9,0),lamps=[];
     for(const [a,b] of this._ranges(y=>y<-8.5)){

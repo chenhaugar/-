@@ -3,6 +3,8 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
 <body><canvas id="c"></canvas>
 <button id="helpbtn" class="p" tabindex="-1">操作說明 ?</button>
+<button id="ttbtn" class="p" tabindex="-1">時刻表</button>
+<div id="tt" class="p hide"></div>
 <div id="help" class="p hide">
  <div class="hs common"><b>通用</b><br>C 切換視角　H 顯示/隱藏介面　F 全螢幕<br>Esc 回到選單　/ 開關本說明<br>點擊畫面鎖定滑鼠（Esc 解除）<br>左側「設定」：自動駕駛、倍速、速度上限、跳站</div>
  <div class="hs driver"><b>駕駛員</b><br>W/S（↑↓）牽引・煞車　或點左側控制器<br>空白鍵／X 緊急煞車　E 開關車門　R 自動駕駛<br>駕駛室：點擊後移動滑鼠環顧</div>
@@ -14,10 +16,11 @@
   <label><input type="radio" name="mode" value="driver" checked><span>駕駛員<small>親手駕駛列車（可切換自動駕駛）</small></span></label>
   <label><input type="radio" name="mode" value="passenger"><span>乘客<small>在月台走動、候車、上下車、搭乘</small></span></label>
   <label><input type="radio" name="mode" value="spectator"><span>旁觀者<small>自由飛行，觀看全線列車營運</small></span></label></div>
- <div class="row two"><label>起始站 <select id="m_st"></select></label><label>方向 <select id="m_dir"><option value="1">往 象山／R01 →</option><option value="-1">← 往 淡水</option></select></label></div>
+ <div class="row two"><label>起始站 <select id="m_st"></select></label><label>班次 <select id="m_svc"><option value="full">全線（淡水–R01）</option><option value="short">區間車（北投–大安）</option></select></label>
+ <label>方向 <select id="m_dir"><option value="1">往 象山／R01 →</option><option value="-1">← 往 淡水</option></select></label></div>
  <button id="m_go">開始</button><p class="hint">Esc：回到此選單　｜　乘客／旁觀者：點擊畫面鎖定滑鼠後直接移動滑鼠轉向</p></div></div>
 <div id="hud">
- <div class="p left"><div>視角 <b id="cam"></b></div><div>路線 <b>淡水信義線 R28→R01（示意線形）</b></div><div>方向 <b>前進</b></div></div>
+ <div class="p left"><div>視角 <b id="cam"></b></div><div>路線 <b>淡水信義線 R28→R01（示意線形）</b></div><div>班次 <b id="svc"></b></div></div>
  <div class="p mid"><div id="kmh">0</div><div class="u">km/h　限速 <span id="lim">80</span></div><div id="notch">N 惰行</div><div id="warn"></div><div id="msg"></div></div>
  <div class="p right"><div>全力煞車停車距離 <b id="stop">0 m</b></div><div>剩餘軌道 <b id="rem"></b></div><div>坡度 <b id="grade"></b></div><hr><div>下一站 <b id="nx"></b></div><div>距停車點 <b id="dst"></b></div><div>預計到站 <b id="eta"></b></div><div>車門 <b id="door"></b></div></div>
  <div id="set" class="p"><div class="t">設定</div>

@@ -6,9 +6,10 @@ export {CAR_L,GAP,N_CARS};
 export const WHEEL_R=.43;
 const M=(c,r=.5,m=.2,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,...o});
 const mat={body:M(0xe9edf0,.35,.5),stripe:M(0xd2232a,.4,.3),glass:M(0x9fb8c8,.08,.4,{transparent:true,opacity:.38,depthWrite:false}),dark:M(0x222528,.8,.3),
-  seat:M(0x2f5d8a,.9,0),floor:M(0x6d7278,.8,.1),lamp:M(0xffffff,.4,0,{emissive:0xfff4dd,emissiveIntensity:2}),steel:M(0xc4cbd1,.3,.9),door:M(0xb7c0c7,.4,.6),
+  seat:M(0x2f5d8a,.9,0),floor:M(0x6d7278,.8,.1),lamp:M(0xffffff,.4,0,{emissive:0xfff4dd,emissiveIntensity:2}),steel:M(0xc4cbd1,.3,.9),door:M(0xb7c0c7,.4,.6),doorv:M(0xffffff,.35,.55,{vertexColors:true}),
   bogie:M(0x3b3f44,.6,.7),head:M(0xffffff,.3,0,{emissive:0xfff4cc,emissiveIntensity:2}),tail:M(0x550000,.4,0,{emissive:0xff1010,emissiveIntensity:1.5})};
 const B=(w,h,d,x,y,z)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+const paint=(g,hex)=>{const c=new THREE.Color(hex),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){a[3*i]=c.r;a[3*i+1]=c.g;a[3*i+2]=c.b;}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g;};
 const wheelGeo=new THREE.CylinderGeometry(WHEEL_R,WHEEL_R,.13,16).rotateZ(Math.PI/2);
 const SEGS=(()=>{const s=[];let a=-CAR_L/2;for(const d of DOORS){s.push([a,d-.7]);a=d+.7;}s.push([a,CAR_L/2]);return s;})(),cache={};
 // 車廂幾何（空心車體：側牆在車門處開口，內有地板、座椅、扶手、燈、LED）。依 材質 合併，快取共用。
@@ -23,11 +24,17 @@ function parts(kind){if(cache[kind])return cache[kind];
     for(const dz of DOORS){P.body.push(B(.1,.5,1.5,sd*1.55,3.25,dz));
       for(const o of[-.85,.85])P.steel.push(new THREE.CylinderGeometry(.025,.025,2.2,6).translate(sd*.95,2.1,dz+o));
       P.led.push(new THREE.PlaneGeometry(1.2,.225).rotateY(sd>0?-Math.PI/2:Math.PI/2).translate(sd*1.49,3.3,dz));
-      (D[sd+':'+Math.sign(dz)]??=[]).push(B(.08,2.0,1.4,sd*1.64,2.0,dz));}
+      for(const dir of[-1,1]){const z=dz+dir*.35;(D[sd+':'+dir]??=[]).push(paint(B(.08,2.0,.7,sd*1.64,2.0,z),0xb9c0c6),paint(B(.09,.85,.42,sd*1.645,2.45,z),0x142029),paint(B(.09,.12,.7,sd*1.645,1.06,z),0x2a2f34));}}
     for(const [a,b] of SEGS.slice(1,-1)){const z=(a+b)/2,l=b-a-.2;P.seat.push(B(.5,.45,l,sd*1.25,1.25,z),B(.12,.55,l,sd*1.45,1.75,z));}
     P.steel.push(new THREE.CylinderGeometry(.025,.025,CAR_L-3,6).rotateX(Math.PI/2).translate(sd*.55,3.15,0));}
   P.lamp.push(B(.3,.05,CAR_L-4,0,3.49,0));
-  if(kind==='head'){P.glass.push(B(2.6,1.2,.05,0,2.9,H+.01));for(const x of[-1.1,1.1])P.head.push(B(.35,.2,.05,x,1.5,H+.02));}
+  if(kind==='head'){   // 錐形車頭（程序化示意，非特定車型）：上緣向後削的斜面、傾斜擋風玻璃、中央緊急逃生門、低位頭燈與紅色飾帶
+    const NL=3.2,nose=new THREE.BoxGeometry(3.2,2.5,NL),pa=nose.attributes.position;
+    for(let i=0;i<pa.count;i++){let x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);if(z>0){x*=.86;if(y>0)z-=1.6;}pa.setXYZ(i,x,y,z);}
+    nose.translate(0,2.25,H+NL/2);nose.computeVertexNormals();P.body.push(nose);
+    P.glass.push(new THREE.PlaneGeometry(2.5,1.6).rotateX(-.57).translate(0,2.84,H+2.05));
+    P.dark.push(new THREE.PlaneGeometry(.95,1.2).rotateX(-.57).translate(0,1.95,H+2.62));P.stripe.push(B(2.9,.2,.1,0,1.5,H+2.9));
+    for(const x of[-1.05,1.05])P.head.push(B(.38,.2,.06,x,1.22,H+3.04));}
   if(kind==='tail')for(const x of[-1.1,1.1])P.tail.push(B(.35,.2,.05,x,1.5,-H-.02));
   for(const z of[-BOGIE,BOGIE]){P.bogie.push(B(2.0,.25,3,0,.6,z));for(const x of[-.7175,.7175])for(const dz of[-1.1,1.1])P.bogie.push(wheelGeo.clone().translate(x,WHEEL_R,z+dz));}
   const out={};for(const k in P)if(P[k].length)out[k]=mergeGeometries(P[k],false);
@@ -46,10 +53,10 @@ function makeCar(i,tr){
   const kind=i===0?'head':i===N_CARS-1?'tail':'mid',P=parts(kind),g=new THREE.Group(),shell=new THREE.Group();g.add(shell);g.shell=shell;g.doorMeshes=[];
   for(const k of['body','stripe','glass','dark','seat','floor','lamp','steel','head','tail']){if(!P[k])continue;const m=new THREE.Mesh(P[k],mat[k]);m.castShadow=(k==='body'||k==='dark');shell.add(m);}
   if(P.led)shell.add(new THREE.Mesh(P.led,tr.ledMat));
-  for(const [k,geo] of Object.entries(P.doors)){const [sd,dir]=k.split(':').map(Number),m=new THREE.Mesh(geo,mat.door);m.castShadow=true;shell.add(m);g.doorMeshes.push({m,side:sd,dir});}
+  for(const [k,geo] of Object.entries(P.doors)){const [sd,dir]=k.split(':').map(Number),m=new THREE.Mesh(geo,mat.doorv);m.castShadow=true;shell.add(m);g.doorMeshes.push({m,side:sd,dir});}
   g.add(Object.assign(new THREE.Mesh(P.bogie,mat.bogie),{castShadow:true}));
-  if(kind==='head'){const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.34),tr.frontMat);sg.position.set(0,3.25,CAR_L/2+.03);shell.add(sg);   // 前方跑馬燈（目的地）
-    const sp=new THREE.SpotLight(0xfff2d0,60,150,.5,.6);sp.position.set(0,1.6,CAR_L/2);sp.target.position.set(0,1,CAR_L/2+30);g.add(sp,sp.target);
+  if(kind==='head'){const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.34),tr.frontMat);sg.position.set(0,3.36,CAR_L/2+1.75);sg.rotation.x=-.57;shell.add(sg);   // 前方跑馬燈（目的地）
+    const sp=new THREE.SpotLight(0xfff2d0,60,150,.5,.6);sp.position.set(0,1.4,CAR_L/2+3);sp.target.position.set(0,1,CAR_L/2+33);g.add(sp,sp.target);
     if(tr.opts.cab)addCab(g);}
   return g;}
 export class Train{
@@ -62,7 +69,7 @@ export class Train{
   setDestination(dest,info){this.front.set(dest,false);this.led.set(info||dest,true);}
   tick(dt){this.led.tick(dt);}
   setCab(on){const c=this.cars[0];if(!c.cab)return;c.shell.visible=!on;c.cab.visible=on;}
-  setDoors(side,open){for(const c of this.cars)for(const d of c.doorMeshes)if(d.side===side)d.m.position.z=d.dir*1.5*open;}
+  setDoors(side,open){for(const c of this.cars)for(const d of c.doorMeshes)if(d.side===side)d.m.position.z=d.dir*.72*open;}
   updateCab(v,limit,notch,eb){
     const c=this.cars[0],g=c.gauge;if(!g||!c.cab.visible)return;
     g.piv.rotation.x=notch>=0?notch/5*.6:notch/7*.9;
