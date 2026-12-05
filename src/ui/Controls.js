@@ -1,8 +1,9 @@
 export function bindControls({physics,cm,hud,doors,auto}){
   const man=()=>{if(auto.enabled)auto.set(false);};   // 手動操作時自動駕駛立刻解除
-  const FREE=['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','KeyZ'];
+  const FREE=['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','ControlLeft','KeyZ'];
   addEventListener('keydown',e=>{
     if((cm.mode==='free'||cm.mode==='walk')&&FREE.includes(e.code)){cm.keys.add(e.code);e.preventDefault();return;}
+    if(cm.noDrive&&e.code!=='KeyC'&&e.code!=='KeyH'&&e.code!=='KeyF')return;   // 旁觀者模式：不能操控列車
     switch(e.code){
       case'KeyW':case'ArrowUp':man();physics.stepNotch(1);break;
       case'KeyS':case'ArrowDown':man();physics.stepNotch(-1);break;

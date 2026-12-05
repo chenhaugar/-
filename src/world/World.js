@@ -20,7 +20,7 @@ export class World{
     const g=this.ground=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),(()=>{const gm=new THREE.MeshStandardMaterial({map:t,roughness:1});this.gm=gm;gm.onBeforeCompile=sh=>{   // 地面可挖洞：地下段入口的 U 形明挖槽
       sh.uniforms.uSeg={value:Array.from({length:64},()=>new THREE.Vector4())};sh.uniforms.uN={value:0};this.gu=sh.uniforms;
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec4 uSeg[64];uniform int uN;\nfloat dseg(vec2 p,vec4 s){vec2 a=s.xy,b=s.zw,pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);return length(pa-ba*h);}').replace('void main() {','void main() {\nfor(int i=0;i<64;i++){if(i>=uN)break;if(dseg(vWP.xz,uSeg[i])<6.6)discard;}');};return gm;})());
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec4 uSeg[64];uniform int uN;\nfloat dseg(vec2 p,vec4 s){vec2 a=s.xy,b=s.zw,pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);return length(pa-ba*h);}').replace('void main() {','void main() {\nfor(int i=0;i<64;i++){if(i>=uN)break;if(dseg(vWP.xz,uSeg[i])<7.3)discard;}');};return gm;})());
     g.rotation.x=-Math.PI/2;g.position.set(100,GROUND_Y,850);g.receiveShadow=true;this.scene.add(g);
     const onResize=()=>{r.setSize(innerWidth,innerHeight,false);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();};
     addEventListener('resize',onResize);onResize();

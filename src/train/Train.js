@@ -28,14 +28,16 @@ function parts(kind){if(cache[kind])return cache[kind];
     for(const [a,b] of SEGS.slice(1,-1)){const z=(a+b)/2,l=b-a-.2;P.seat.push(B(.5,.45,l,sd*1.25,1.25,z),B(.12,.55,l,sd*1.45,1.75,z));}
     P.steel.push(new THREE.CylinderGeometry(.025,.025,CAR_L-3,6).rotateX(Math.PI/2).translate(sd*.55,3.15,0));}
   P.lamp.push(B(.3,.05,CAR_L-4,0,3.49,0));
-  if(kind==='head'){   // 錐形車頭（程序化示意，非特定車型）：上緣向後削的斜面、傾斜擋風玻璃、中央緊急逃生門、低位頭燈與紅色飾帶
-    const NL=3.2,nose=new THREE.BoxGeometry(3.2,2.5,NL),pa=nose.attributes.position;
+  const N={body:[],glass:[],dark:[],stripe:[],lamp:[]};   // 錐形車頭（程序化示意，非特定車型）：上緣向後削的斜面、傾斜擋風玻璃、中央緊急逃生門、低位頭燈與紅色飾帶
+  {const NL=3.2,nose=new THREE.BoxGeometry(3.2,2.5,NL),pa=nose.attributes.position;
     for(let i=0;i<pa.count;i++){let x=pa.getX(i),y=pa.getY(i),z=pa.getZ(i);if(z>0){x*=.86;if(y>0)z-=1.6;}pa.setXYZ(i,x,y,z);}
-    nose.translate(0,2.25,H+NL/2);nose.computeVertexNormals();P.body.push(nose);
-    P.glass.push(new THREE.PlaneGeometry(2.5,1.6).rotateX(-.57).translate(0,2.84,H+2.05));
-    P.dark.push(new THREE.PlaneGeometry(.95,1.2).rotateX(-.57).translate(0,1.95,H+2.62));P.stripe.push(B(2.9,.2,.1,0,1.5,H+2.9));
-    for(const x of[-1.05,1.05])P.head.push(B(.38,.2,.06,x,1.22,H+3.04));}
-  if(kind==='tail')for(const x of[-1.1,1.1])P.tail.push(B(.35,.2,.05,x,1.5,-H-.02));
+    nose.translate(0,2.25,H+NL/2);nose.computeVertexNormals();N.body.push(nose);
+    N.glass.push(new THREE.PlaneGeometry(2.5,1.6).rotateX(-.57).translate(0,2.84,H+2.05));
+    N.dark.push(new THREE.PlaneGeometry(.95,1.2).rotateX(-.57).translate(0,1.95,H+2.62));N.stripe.push(B(2.9,.2,.1,0,1.5,H+2.9));
+    for(const x of[-1.05,1.05])N.lamp.push(B(.38,.2,.06,x,1.22,H+3.04));}
+  const rot=a=>a.map(g=>g.clone().rotateY(Math.PI));   // 車尾 = 車頭旋轉 180°（兩端相同）
+  if(kind==='head'){for(const k of['body','glass','dark','stripe'])P[k].push(...N[k]);P.head.push(...N.lamp);}
+  if(kind==='tail'){for(const k of['body','glass','dark','stripe'])P[k].push(...rot(N[k]));P.tail.push(...rot(N.lamp));}
   for(const z of[-BOGIE,BOGIE]){P.bogie.push(B(2.0,.25,3,0,.6,z));for(const x of[-.7175,.7175])for(const dz of[-1.1,1.1])P.bogie.push(wheelGeo.clone().translate(x,WHEEL_R,z+dz));}
   const out={};for(const k in P)if(P[k].length)out[k]=mergeGeometries(P[k],false);
   out.doors=Object.fromEntries(Object.entries(D).map(([k,v])=>[k,mergeGeometries(v,false)]));return cache[kind]=out;}
@@ -55,6 +57,7 @@ function makeCar(i,tr){
   if(P.led)shell.add(new THREE.Mesh(P.led,tr.ledMat));
   for(const [k,geo] of Object.entries(P.doors)){const [sd,dir]=k.split(':').map(Number),m=new THREE.Mesh(geo,mat.doorv);m.castShadow=true;shell.add(m);g.doorMeshes.push({m,side:sd,dir});}
   g.add(Object.assign(new THREE.Mesh(P.bogie,mat.bogie),{castShadow:true}));
+  if(kind==='tail'){const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.34).rotateX(-.57).rotateY(Math.PI),tr.frontMat);sg.position.set(0,3.36,-(CAR_L/2+1.75));shell.add(sg);}   // 車尾顯示板（與車頭相同）
   if(kind==='head'){const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.34),tr.frontMat);sg.position.set(0,3.36,CAR_L/2+1.75);sg.rotation.x=-.57;shell.add(sg);   // 前方跑馬燈（目的地）
     const sp=new THREE.SpotLight(0xfff2d0,60,150,.5,.6);sp.position.set(0,1.4,CAR_L/2+3);sp.target.position.set(0,1,CAR_L/2+33);g.add(sp,sp.target);
     if(tr.opts.cab)addCab(g);}

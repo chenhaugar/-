@@ -3,8 +3,8 @@ import {World} from './world/World.js';
 import {Track} from './track/Track.js';
 import {Train} from './train/Train.js';
 import {TrainPhysics} from './train/TrainPhysics.js';
-import {ROUTE,ROUTE_B} from './track/route.js';
-import {HALF,PL,GATE_W,DOORS,DOOR_W,CAR_L,N_CARS,PK_START,PK_BLEND,PK_STOP,SITE_DEFS_B,gateZ,zonesU} from './track/layout.js';
+import {ROUTE,ROUTE_B,OPERATIONS} from './metro-data.js';
+import {HALF,PL,GATE_W,DOORS,DOOR_W,CAR_L,N_CARS,PK_STOP,SITE_DEFS_B,gateZ,zonesU,sideFor} from './track/layout.js';
 import {StationManager} from './station/StationManager.js';
 import {Scenery} from './world/Scenery.js';
 import {DoorController} from './simulation/DoorController.js';
@@ -19,11 +19,16 @@ import {bindSettings} from './ui/Settings.js';
 const UP=new THREE.Vector3(0,1,0);
 const world=new World(document.getElementById('c'));
 const track=new Track();world.scene.add(track.group);world.setCuts(track.cutSegs);const L=track.length;
-// 新北投支線：與正線平行 17.25 m（北投站：正線島式月台 + 支線島式月台 = 4 個月台面）後向外分岔
-const bi=6,sb0=track.centers[bi]-ROUTE_B[0].pre,p0=track.pos(sb0),t0=track.tan(sb0),x0=new THREE.Vector3().crossVectors(UP,t0).normalize();p0.addScaledVector(x0,17.25);
-const trackB=new Track(ROUTE_B,{h0:Math.atan2(t0.x,t0.z),origin:p0,siteDefs:SITE_DEFS_B});world.scene.add(trackB.group);
-const sm=new StationManager(world,track,ROUTE),scenery=new Scenery(world,track,ROUTE);
-const smB=new StationManager(world,trackB,ROUTE_B,{shuttle:[0,1]}),sceneryB=new Scenery(world,trackB,ROUTE_B);
+// 新北投支線（單線）：起點為北投月台4，在正線 3號軌外側 4 m（x=-10.25），之後向外分岔
+const bi=6,sb0=track.centers[bi]-ROUTE_B[0].pre,p0=track.pos(sb0),t0=track.tan(sb0),x0=new THREE.Vector3().crossVectors(UP,t0).normalize();p0.addScaledVector(x0,-10.25);
+const trackB=new Track(ROUTE_B,{h0:Math.atan2(t0.x,t0.z),origin:p0,siteDefs:SITE_DEFS_B,single:true});world.scene.add(trackB.group);
+// 禁建區（沿線建築不得蓋到支線／車廠／另一條線）
+const avoidA=[],avoidB=[],tp=new THREE.Vector3(),ks=track.sites[1],sgn=Math.sign(ks.px)||1;
+for(let s=0;s<trackB.length;s+=30){trackB.pos(s,tp);avoidA.push({x:tp.x,z:tp.z,r:60});}
+for(let s=ks.c-100;s>ks.c-PK_STOP-200;s-=30){track.pose(s,0,tp,ks.px+sgn*6);avoidA.push({x:tp.x,z:tp.z,r:55});}
+for(let s=ks.c-1100;s<ks.c+800;s+=30){track.pos(s,tp);avoidB.push({x:tp.x,z:tp.z,r:55});}
+const sm=new StationManager(world,track,ROUTE),scenery=new Scenery(world,track,ROUTE,avoidA);
+const smB=new StationManager(world,trackB,ROUTE_B,{shuttle:[0,1]}),sceneryB=new Scenery(world,trackB,ROUTE_B,avoidB);
 const P={dir:1,lane:0,svc:'full'},toS=u=>P.dir>0?u:L-u;                    // 玩家方向：u=沿行進方向距離 → 路線座標 s
 let view=sm.view(1,'full'),MODE='driver';
 const train=new Train({cab:true});world.scene.add(train.group);
@@ -34,12 +39,12 @@ const doors=new DoorController({physics,train,stations:view,beep});
 const auto=new AutoPilot({physics,doors,stations:view,limits:()=>zonesU(view.map(v=>v.sStop-HALF)).map(([f,l])=>[f,l*S.speedCap/80])});
 // 營運：全線車每 8 分鐘一班（11 班）、區間車（北投↔大安）錯開 4 分鐘（6 班）、新北投支線接駁每 6 分鐘一班；啟動前預跑 60 分鐘
 const ops=new Operations({centers:track.centers,layouts:ROUTE.map(r=>r.layout||'side'),sites:track.sites,names:ROUTE.map(r=>r.name)});
-const opsB=new Operations({centers:trackB.centers,layouts:['island','island'],sites:trackB.sites,names:ROUTE_B.map(r=>r.name),services:{shuttle:[0,1]}});
-{const q=[];for(let i=0;i<11;i++)q.push({t:i*480,svc:'full'});for(let i=0;i<6;i++)q.push({t:240+i*480,svc:'short'});ops.schedule(q);
- const qb=[];for(let i=0;i<4;i++)qb.push({t:i*360,svc:'shuttle'});opsB.schedule(qb);for(let i=0;i<7200;i++){ops.step(.5);opsB.step(.5);}}
+const opsB=new Operations({centers:trackB.centers,layouts:['single','single'],sites:[],names:ROUTE_B.map(r=>r.name),services:{shuttle:[0,1]},single:true});
+{const q=[],H=OPERATIONS.fullHeadwaySec,O=OPERATIONS.shortOffsetSec;for(let i=0;i<OPERATIONS.fullTrains;i++)q.push({t:i*H,svc:'full'});for(let i=0;i<OPERATIONS.shortTrains;i++)q.push({t:O+i*H,svc:'short'});ops.schedule(q);   // 全線車班距 5 分 30 秒（北捷公布的平日尖峰值）；區間車錯開半個班距（模擬）
+ opsB.schedule([{t:0,svc:'shuttle'}]);for(let i=0;i<7200;i++){ops.step(.5);opsB.step(.5);}}
 // 北投車廠：3 條股道各停一列備用車（靜態）
 {const k=track.sites[1];for(let j=1;j<=k.yard;j++){const t=new Train({cab:false});t.setDestination('回送','回送　北投機廠');world.scene.add(t.group);
-  t.update(k.c-(PK_STOP+110),-1,(s,o)=>track.pose(s,0,o,k.px-4*j));}}
+  t.update(k.c-(PK_STOP+110),-1,(s,o)=>track.pose(s,0,o,k.px+Math.sign(k.px)*4*j));}}
 const pool=[];const aiTrain=k=>pool[k]??=(()=>{const t=new Train({cab:false});world.scene.add(t.group);return t;})();
 const cm=new CameraManager(world.camera,world.renderer.domElement,train,track,()=>physics.s,sm.items);
 const hud=new HUD();const ctl=bindControls({physics,cm,hud,doors,auto});
@@ -55,12 +60,12 @@ const ui=bindSettings({S,auto,stations:sm.items,jump});
 // ---- 乘客模式：在月台走動、經月台門與車門上下車、在車廂內行走、穿過貫通道 ----
 const W={ride:null,pos:new THREE.Vector3()};
 const headingOf=c=>new THREE.Euler().setFromQuaternion(c.quaternion,'YXZ').y;
-const platInfo=it=>{const lane=P.lane,isl=it.layout==='island',out=isl?(lane===0?1:-1):(lane===0?-1:1);
-  return {out,xt:track.laneX(lane,it.c),ctx:{zHalf:PL/2-1,gates:gateZ(),gateHalf:GATE_W/2,uMax:isl?10.3:7.2,open:(doors.st&&doors.st.ref===it)?doors.open:0}};};
+const platInfo=it=>{const pf=it.obj.platform[P.lane];   // 由站體提供該軌道的月台資訊（北投 4 個月台、島式、側式都適用）
+  return {out:pf.out,xt:pf.xt,uMax:pf.uMax,ctx:{zHalf:PL/2-1,gates:gateZ(),gateHalf:GATE_W/2,uMax:pf.uMax,open:(doors.st&&doors.st.ref===it)?doors.open:0}};};
 function nearestStation(p){let b=null,bd=1e9;for(const it of sm.items)if(it.obj){const d=it.obj.group.position.distanceTo(p);if(d<bd){bd=d;b=it;}}return b;}
 function faceTrack(it){const {out}=platInfo(it),d=new THREE.Vector3(-out,0,0).applyQuaternion(it.obj.group.quaternion);cm.yaw=Math.atan2(-d.x,-d.z);cm.pitch=0;}
-function spawnOnPlatform(idx,spectator){const it=sm.items[idx];if(!it.obj)return;const {out,xt}=platInfo(it),isl=it.layout==='island';
-  W.ride=null;W.pos.copy(it.obj.point(it.c-(spectator?45:12),xt+out*(isl?5:5.5),spectator?4:1.0));faceTrack(it);}
+function spawnOnPlatform(idx,spectator){const it=sm.items[idx];if(!it.obj)return;const {out,xt,uMax}=platInfo(it);
+  W.ride=null;W.pos.copy(it.obj.point(it.c-(spectator?45:12),xt+out*Math.min(5.5,uMax-1),spectator?4:1.0));faceTrack(it);}
 function walk(dt){
   const k=cm.keys,fw=+k.has('KeyW')-+k.has('KeyS'),sd=+k.has('KeyD')-+k.has('KeyA'),sp=(k.has('ShiftLeft')?5.5:2.8)*dt;
   const car=W.ride!=null?train.cars[W.ride]:null,yw=car?cm.yaw+headingOf(car)+Math.PI:cm.yaw;
@@ -83,6 +88,7 @@ function walk(dt){
 }
 // ---- 開始選單：選擇駕駛員／乘客／旁觀者、班次（全線／區間車） ----
 function setMode(m,idx){MODE=m;document.body.dataset.mode=m;
+  cm.noDrive=(m==='spectator');   // 旁觀者：不顯示車速、不能操控列車
   if(m==='driver'){auto.set(false);cm.allow(['cab','front','chase','platform','free']);cm.setMode('cab');}
   else if(m==='passenger'){auto.dwell=25;auto.set(true,true);cm.allow(['walk','chase','platform','free']);cm.setMode('walk');spawnOnPlatform(idx,false);}
   else{auto.dwell=15;auto.set(true,true);cm.allow(['free','chase','platform','cab','front']);cm.setMode('free');spawnOnPlatform(idx,true);world.camera.position.copy(W.pos);
@@ -97,7 +103,7 @@ tb.onclick=()=>{tt.classList.toggle('hide');help.classList.add('hide');};tb.onmo
 addEventListener('keydown',e=>{if(e.code==='Slash')help.classList.toggle('hide');if(e.code==='Escape'&&!document.pointerLockElement)menu.style.display='flex';});
 function timetable(){if(tt.classList.contains('hide'))return;let b=0,bd=1e9;sm.items.forEach((it,i)=>{const d=Math.abs(it.c-sView);if(d<bd){bd=d;b=i;}});
   const it=sm.items[b],f=s=>s<25?'進站中':s<75?'即將進站':Math.round(s/60)+' 分鐘後',row=l=>{const a=ops.arrivals(it.idx,l,4);return a.length?a.map(x=>`${x.dest}　${f(x.sec)}`).join('<br>'):'—';};
-  tt.innerHTML=`<b>${it.code} ${it.name}　進站預報</b><br><u>往 ${ROUTE[ROUTE.length-1].name} 方向（A 線）</u><br>${row(0)}<br><u>往 ${ROUTE[0].name} 方向（B 線）</u><br>${row(1)}<br><small>班次：全線車約 8 分一班；區間車（北投↔大安）與全線車錯開 4 分，北投～大安間約 4 分一班</small>`;}
+  tt.innerHTML=`<b>${it.code} ${it.name}　進站預報</b><br><u>往 ${ROUTE[ROUTE.length-1].name} 方向（A 線）</u><br>${row(0)}<br><u>往 ${ROUTE[0].name} 方向（B 線）</u><br>${row(1)}<br><small>班次（模擬班表）：全線車約 5 分 30 秒一班（北捷公布淡水站平日尖峰平均班距）；區間車（北投↔大安）與全線車錯開約 2 分 45 秒；新北投支線單線往返</small>`;}
 setDir(1,'full');jump(0,1,'full');setMode('driver',0);menu.style.display='flex';
 const DS={closed:'關閉',opening:'開啟中',open:'已開啟',warning:'即將關門',closing:'關閉中'};
 function info(){
@@ -119,14 +125,14 @@ function frame(){
   sm.update(sHead,sView);scenery.update(sHead,sView);smB.update(sViewB,sViewB);sceneryB.update(sViewB,sViewB);
   train.update(sHead,P.dir,(s,o)=>track.pose(s,P.lane,o));
   const inf=info();if(inf.nx!==lastNx){lastNx=inf.nx;train.setDestination(destLabel(),`${destLabel()}　下一站 ${inf.nx}　請勿倚靠車門　Please stand clear of the doors`);}
-  for(const m of[sm,smB])for(const it of m.items){it.o[0]=it.pOpen[0];it.o[1]=it.pOpen[1];}
+  for(const m of[sm,smB])for(const it of m.items)for(let l=0;l<3;l++)it.o[l]=it.pOpen[l];
   const near=[];
   for(const [o,t,m] of[[ops,track,sm],[opsB,trackB,smB]])for(const a of o.agents){
     if(a.door>0){const it=m.items[a.tgt];it.o[a.lane]=Math.max(it.o[a.lane],a.door);}
     t.pos(a.s,tmp);const d=tmp.distanceTo(cp);if(d<2200)near.push([d,a,o,t,m]);}
   near.sort((x,y)=>x[0]-y[0]);pool.forEach(t=>t.group.visible=false);
   near.slice(0,8).forEach(([,a,o,t,m],k)=>{const tr=aiTrain(k);tr.group.visible=true;tr.setDestination(o.dest(a),`${o.dest(a)}　下一站 ${o.names[a.tgt]}　請勿倚靠車門`);
-    tr.setDoors(m.items[a.tgt].doorSide,a.door);tr.update(a.s,a.dir,(s,out)=>t.pose(s,a.lane,out,o.latX(a,s)));});
+    tr.setDoors(sideFor(m.items[a.tgt].layout,a.lane,a.dir),a.door);tr.update(a.s,a.dir,(s,out)=>t.pose(s,a.lane,out,o.latX(a,s)));});
   sm.apply();smB.apply();
   acc+=dt;if(acc>1/12){acc=0;train.tick(1/12);pool.forEach(t=>t.group.visible&&t.tick(1/12));sm.tick(1/12);smB.tick(1/12);}
   acc1+=dt;if(acc1>1){acc1=0;sm.updateBoards(ops);smB.updateBoards(opsB);timetable();}   // 月台看板／時刻表：每秒更新「幾分鐘後進站」

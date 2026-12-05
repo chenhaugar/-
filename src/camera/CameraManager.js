@@ -41,7 +41,7 @@ export class CameraManager{
       const d=new THREE.Vector3(+this.keys.has('KeyD')-+this.keys.has('KeyA'),0,+this.keys.has('KeyS')-+this.keys.has('KeyW'));
       const sp=(this.keys.has('KeyZ')?60:20)*dt,k=this.keys;   // Z：加速
       c.position.add(d.applyQuaternion(c.quaternion).multiplyScalar(sp));
-      c.position.y+=(+k.has('Space')-+(k.has('ShiftLeft')||k.has('ShiftRight')))*sp;   // 空白鍵上升、Shift 下降（世界垂直方向，類似 Minecraft 旁觀模式）
+      c.position.y+=(+k.has('Space')-+(k.has('ShiftLeft')||k.has('ShiftRight')||k.has('ControlLeft')))*sp;   // 空白鍵上升、Shift 下降（世界垂直方向，類似 Minecraft 旁觀模式）
     }
   }
 }

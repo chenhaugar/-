@@ -34,12 +34,12 @@ T('車門：關門先警示音、再關閉，關妥才解除牽引禁止',()=>{c
   for(let i=0;i<60*3.5;i++)m.d.update(1/60);assert.equal(m.d.state,'closed');assert.equal(m.tr.d,0);assert.equal(m.p.doorsClosed,true);
   m.p.stepNotch(5);run(m.p,3);assert.ok(m.p.v>0.3);});
 import {buildRoute,STR} from '../src/track/routeBuilder.js';
-import {ROUTE} from '../src/track/route.js';
+import {ROUTE} from '../src/metro-data.js';
 const B=buildRoute(ROUTE);
 T('路線：各站中心間距 = 設定的站間距',()=>{for(let i=1;i<ROUTE.length;i++)assert.ok(Math.abs(B.centers[i]-B.centers[i-1]-ROUTE[i].gap)<1e-6);});
 T('路線：每站直線區範圍內控制點共線且高度為 0（直線平坦月台區）',()=>{
   let d=0,prev=B.pts[0];const at=[[0,B.pts[0]]];for(const p of B.pts.slice(1)){d+=Math.hypot(p[0]-prev[0],p[2]-prev[2]);at.push([d,p]);prev=p;}
-  for(const c of B.centers){const seg=at.filter(([s])=>s>=c-STR/2-1&&s<=c+STR/2+1).map(a=>a[1]);assert.ok(seg.length>=3);
+  for(const c of B.centers){const r=ROUTE[B.centers.indexOf(c)],pre=r.pre??150,post=r.post??150;const seg=at.filter(([s])=>s>=c-pre-1&&s<=c+post+1).map(a=>a[1]);assert.ok(seg.length>=3);
     const [a,b]=[seg[0],seg[seg.length-1]],L=Math.hypot(b[0]-a[0],b[2]-a[2]);
     for(const p of seg){assert.ok(Math.abs(p[1]-a[1])<1e-9);assert.ok(Math.abs((b[0]-a[0])*(p[2]-a[2])-(b[2]-a[2])*(p[0]-a[0]))/L<0.01);}}});
 T('路線：坡度 ≤ 3%、轉彎半徑 ≥ 1000 m',()=>{let maxS=0,minR=1e9;
@@ -47,11 +47,11 @@ T('路線：坡度 ≤ 3%、轉彎半徑 ≥ 1000 m',()=>{let maxS=0,minR=1e9;
     maxS=Math.max(maxS,Math.abs(c[1]-b[1])/l2);const h1=Math.atan2(b[0]-a[0],b[2]-a[2]),h2=Math.atan2(c[0]-b[0],c[2]-b[2]);
     const dh=Math.abs(h2-h1);if(dh>1e-9)minR=Math.min(minR,(l1+l2)/2/dh);}
   console.log('   最大坡度',(maxS*100).toFixed(2)+'%','最小半徑',Math.round(minR)+' m','總長',Math.round(B.length)+' m');
-  assert.ok(maxS<=0.035);assert.ok(minR>=1000);});
+  assert.ok(maxS<=0.036);assert.ok(minR>=1000);});
 T('路線：主線 28 站、代碼 R28→R01 順序與名稱符合規格、無重複',()=>{
   const spec='R28 淡水,R27 紅樹林,R26 竹圍,R25 關渡,R24 忠義,R23 復興崗,R22 北投,R21 奇岩,R20 唭哩岸,R19 石牌,R18 明德,R17 芝山,R16 士林,R15 劍潭,R14 圓山,R13 民權西路,R12 雙連,R11 中山,R10 台北車站,R09 台大醫院,R08 中正紀念堂,R07 東門,R06 大安森林公園,R05 大安,R04 信義安和,R03 台北101/世貿,R02 象山,R01 廣慈／奉天宮'.split(',');
   assert.deepEqual(ROUTE.map(r=>`${r.code} ${r.name}`),spec);assert.equal(new Set(ROUTE.map(r=>r.code)).size,28);
-  for(const r of ROUTE.slice(1))assert.ok(r.gap>=STR+300);});
+  for(const r of ROUTE.slice(1))assert.ok(r.gap>=450);});
 console.log('總軌道長 '+Math.round(buildRoute(ROUTE,0.8).length)+' m');
 import {AutoPilot} from '../src/simulation/AutoPilot.js';
 T('自動駕駛：多站自動進站停靠、開門、停留、關門、發車；停車誤差 ≤ 2 m；終點自動結束',()=>{

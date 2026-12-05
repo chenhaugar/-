@@ -9,7 +9,8 @@ function winTex(){const c=document.createElement('canvas');c.width=c.height=64;c
 const MID=[[14,32,14,0xb9b4aa],[12,20,16,0xa9b2ba],[18,46,14,0xc2b8a6]],TALL=[[16,110,16,0x9fb3c4],[14,75,14,0xb4b8bd],[20,60,18,0xa7a39a]];
 const shared={};const get=(k,f)=>shared[k]??=f();
 export class Scenery{
-  constructor(world,track,route){this.world=world;this.track=track;this.route=route;this.chunks=new Map();this.WT=winTex();}
+  constructor(world,track,route,avoid=[]){this.world=world;this.track=track;this.route=route;this.avoid=avoid;   // avoid：{x,z,r} 圓形禁建區（支線、車廠、另一條線）
+    this.chunks=new Map();this.WT=winTex();}
   theme(s){let bi=0,bd=1e9;this.track.centers.forEach((c,i)=>{const d=Math.abs(c-s);if(d<bd){bd=d;bi=i;}});return bi;}
   update(s,s2=s){   // 玩家列車與觀看者（鏡頭）附近的分塊都保留
     const kmax=Math.floor(this.track.length/CH),rg=x=>[Math.floor((x-RAD)/CH),Math.floor((x+RAD)/CH)],R=[rg(s),rg(s2)];
@@ -20,7 +21,8 @@ export class Scenery{
     const P=new THREE.Vector3(),Tn=new THREE.Vector3(),X=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),Mx=new THREE.Matrix4();
     const put=(geo,mat,n,gen,shadow)=>{if(n<=0)return;const m=new THREE.InstancedMesh(geo,mat,n);
       for(let i=0;i<n;i++){const o=gen();T.pos(o.s,P);T.tan(o.s,Tn);X.crossVectors(UP,Tn).normalize();q.setFromAxisAngle(UP,Math.atan2(Tn.x,Tn.z)+(o.ry||0));
-        Mx.compose(new THREE.Vector3(P.x+X.x*o.x,o.y,P.z+X.z*o.x),q,sc.set(o.sx??1,o.sy??1,o.sz??1));m.setMatrixAt(i,Mx);}
+        const px=P.x+X.x*o.x,pz=P.z+X.z*o.x,bad=this.avoid.some(a=>(a.x-px)*(a.x-px)+(a.z-pz)*(a.z-pz)<a.r*a.r);
+        Mx.compose(new THREE.Vector3(px,o.y,pz),q,bad?sc.set(1e-4,1e-4,1e-4):sc.set(o.sx??1,o.sy??1,o.sz??1));m.setMatrixAt(i,Mx);}
       m.castShadow=shadow;g.add(m);};
     const S=()=>s0+R()*CH,side=()=>R()<.5?-1:1;
     const water=()=>g.add(T._ribbon(25,s0,s1+25,(s,Pp,Xv)=>[Pp.x-Xv.x*40,GROUND_Y+.4,Pp.z-Xv.z*40,Pp.x-Xv.x*420,GROUND_Y+.4,Pp.z-Xv.z*420],get('water',()=>new THREE.MeshStandardMaterial({color:0x2d6f94,roughness:.12,metalness:.35,side:THREE.DoubleSide}))));
